@@ -1,0 +1,65 @@
+#!/system/bin/sh
+# PLF110 听筒增强 · 命令行控制
+# 用法: dualaudio on|off|solo|level N|follow 0/1|ratio N|status|restore|snapshot|toggle
+MODDIR=${0%/*}
+MODDIR=${MODDIR%/bin}
+K="$MODDIR/bin/kctl"
+STATE=/data/adb/plf110_dualaudio
+MODE_KEY=plf110_dua_mode
+LEVEL_KEY=plf110_dua_level
+FOLLOW_KEY=plf110_dua_follow
+RATIO_KEY=plf110_dua_ratio
+
+geti() { v="$(settings get global "$1" 2>/dev/null)"; case "$v" in ''|null) echo "$2" ;; *) echo "$v" ;; esac; }
+puti() { settings put global "$1" "$2" >/dev/null 2>&1; }
+kget() { "$K" get "$1" 2>/dev/null | sed -n 's/^[^=]*= //p'; }
+kset() { "$K" set "$1" "$2" >/dev/null 2>&1; }
+
+snapshot() {
+  mkdir -p "$STATE" 2>/dev/null
+  : > "$STATE/orig.conf"
+  for c in "ADDA_DL_CH1 DL_24CH_CH1" "ADDA_DL_CH2 DL_24CH_CH2" "ADDA_DL_CH3 DL_24CH_CH1" "ADDA_DL_CH4 DL_24CH_CH2" "RCV Mux" "Handset Volume" "I2SOUT4_CH1 DL_24CH_CH1" "I2SOUT4_CH2 DL_24CH_CH2"; do
+    v="$(kget "$c")"
+    [ -n "$v" ] && echo "$c|$v" >> "$STATE/orig.conf"
+  done
+}
+
+restore() {
+  # 恢复到本机已知的安全默认值（不依赖开机时抓到的瞬时 HAL 状态）
+  kset "ADDA_DL_CH1 DL_24CH_CH1" 0
+  kset "ADDA_DL_CH2 DL_24CH_CH2" 0
+  kset "ADDA_DL_CH3 DL_24CH_CH1" 0
+  kset "ADDA_DL_CH4 DL_24CH_CH2" 0
+  kset "RCV Mux" Open
+  kset "Handset Volume" 2
+  kset "I2SOUT4_CH1 DL_24CH_CH1" 1
+  kset "I2SOUT4_CH2 DL_24CH_CH2" 1
+}
+status() {
+  echo "module: $MODDIR"
+  echo "mode: $(geti $MODE_KEY 0)  (0=off 1=dual 2=earpiece-only)"
+  echo "level: $(geti $LEVEL_KEY 10)  follow: $(geti $FOLLOW_KEY 0)  ratio: $(geti $RATIO_KEY 60)%"
+  echo "daemon pid: $(cat "$STATE/duad.pid" 2>/dev/null)"
+  echo "supervisor pid: $(cat "$STATE/supervisor.pid" 2>/dev/null)"
+  echo "status: $(cat "$STATE/status" 2>/dev/null)"
+  echo "mixer:"
+  for c in "ADDA_DL_CH1 DL_24CH_CH1" "ADDA_DL_CH3 DL_24CH_CH1" "RCV Mux" "Handset Volume" "I2SOUT4_CH1 DL_24CH_CH1"; do
+    echo "  $c = $(kget "$c")"
+  done
+  if [ -f "$MODDIR/disable" ]; then echo "module: DISABLED"; fi
+}
+
+case "$1" in
+  on|dual) puti $MODE_KEY 1; restore; echo "mode=dual" ;;
+  off) puti $MODE_KEY 0; restore; echo "mode=off" ;;
+  solo|earpiece) puti $MODE_KEY 2; echo "mode=earpiece-only (speaker muted while playing)" ;;
+  level) shift; puti $LEVEL_KEY "${1:-10}"; puti $FOLLOW_KEY 0; echo "level=${1:-10}" ;;
+  follow) shift; puti $FOLLOW_KEY "${1:-0}"; echo "follow=${1:-0}" ;;
+  ratio) shift; puti $RATIO_KEY "${1:-60}"; echo "ratio=${1:-60}" ;;
+  toggle) m="$(geti $MODE_KEY 0)"; if [ "$m" = 0 ]; then puti $MODE_KEY 1; echo "mode=dual"; else puti $MODE_KEY 0; restore; echo "mode=off"; fi ;;
+  status) status ;;
+  diagnose) sh "$MODDIR/bin/diagnose.sh" ;;
+  restore) restore; echo "restored" ;;
+  snapshot) snapshot; echo "snapshot saved" ;;
+  *) echo "usage: dualaudio on|off|solo|level N|follow 0/1|ratio N|status|diagnose|restore|snapshot|toggle" ;;
+esac

@@ -1,0 +1,6 @@
+id=plf110_dualaudio
+name=PLF110 听筒增强（扬声器声音同步到听筒）
+version=1.0.2
+versionCode=10002
+author=Lonix（酷安）
+description=By Lonix（酷安）。1.0.2 修复重复守护/pid 变量导致的听筒一卡一卡，并加单实例锁。把正在播放的扬声器声音同步送到听筒：不改 vendor、不把听筒注册成第二个扬声器，只在播放时把 DL_24CH 接进内部 codec 的 ADDA_DL 并打开 RCV 通路。1.0.1 修复 ColorOS 15 识别不到播放（改用 Phone state + Num Active Tracks + STREAM_MUSIC 路由多路探测），并加固守护进程（setsid + oom_score_adj + supervisor 重启）。设置页开关由 LSPosed 注入（com.plf110.dualaudio）。

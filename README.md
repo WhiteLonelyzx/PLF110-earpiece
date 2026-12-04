@@ -1,3 +1,12 @@
+## 下载
+
+两个下载源，任选其一：
+
+- **GitHub**：https://github.com/WhiteLonelyzx/PLF110-earpiece/releases
+- **备用（自建）**：https://lonixbox.xyz/mods/root/plf110-earpiece/
+
+> 两处内容一致；GitHub 打不开时走备用。
+
 # PLF110 听筒增强
 
 > 一加 Ace 5 竞速版 PLF110 / PLK110 的听筒增强：把扬声器正在播放的声音**镜像**到听筒。
